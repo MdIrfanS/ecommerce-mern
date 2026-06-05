@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FiSearch, FiFilter } from 'react-icons/fi';
 import { getProducts } from '../services/productService';
@@ -20,6 +20,7 @@ export default function Products() {
   const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
   const [showFilters, setShowFilters] = useState(false);
   const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
+  const pageTypingRef = useRef(false);
 
   const debouncedSearch = useDebounce(searchInput, SEARCH_DELAY);
   const isSearchPending = searchInput.trim() !== debouncedSearch.trim();
@@ -37,13 +38,24 @@ export default function Products() {
 
   const updateFilter = useCallback(
     (key, value) => {
-      const next = new URLSearchParams(searchParams);
-      if (value) next.set(key, value);
-      else next.delete(key);
-      next.delete('page');
-      setSearchParams(next);
+      setSearchParams(
+        (prev) => {
+          const normalized = typeof value === 'string' ? value.trim() : value;
+          if (key === 'search') {
+            const current = (prev.get('search') || '').trim();
+            if ((normalized || '') === current) return prev;
+          }
+
+          const next = new URLSearchParams(prev);
+          if (normalized) next.set(key, normalized);
+          else next.delete(key);
+          next.delete('page');
+          return next;
+        },
+        { replace: true }
+      );
     },
-    [searchParams, setSearchParams]
+    [setSearchParams]
   );
 
   const goToPage = (p) => {
@@ -53,20 +65,26 @@ export default function Products() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Sync input when URL changes (header search, back button, clear filters)
-  useEffect(() => {
-    const urlSearch = searchParams.get('search') || '';
-    setSearchInput(urlSearch);
-  }, [searchParams.get('search')]);
+  const urlSearch = searchParams.get('search') || '';
 
-  // Debounced search → update URL
+  // Sync page search input when URL changes from header (not while typing in page bar)
   useEffect(() => {
-    const urlSearch = searchParams.get('search') || '';
-    const nextSearch = debouncedSearch.trim();
-    if (urlSearch !== nextSearch) {
-      updateFilter('search', nextSearch);
+    if (!pageTypingRef.current && searchInput !== urlSearch) {
+      setSearchInput(urlSearch);
     }
-  }, [debouncedSearch, updateFilter]);
+  }, [urlSearch, searchInput]);
+
+  // Debounced search — only when user types in the page search bar
+  useEffect(() => {
+    if (!pageTypingRef.current) return;
+    pageTypingRef.current = false;
+
+    const nextSearch = debouncedSearch.trim();
+    const applied = urlSearch.trim();
+    if (nextSearch === applied) return;
+
+    updateFilter('search', nextSearch);
+  }, [debouncedSearch, updateFilter, urlSearch]);
 
   useEffect(() => {
     getCategories()
@@ -103,6 +121,7 @@ export default function Products() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    pageTypingRef.current = false;
     updateFilter('search', searchInput.trim());
   };
 
@@ -136,7 +155,10 @@ export default function Products() {
             type="search"
             placeholder="Search products..."
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
+            onChange={(e) => {
+              pageTypingRef.current = true;
+              setSearchInput(e.target.value);
+            }}
             className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-4 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
             autoComplete="off"
           />

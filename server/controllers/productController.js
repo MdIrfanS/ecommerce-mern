@@ -20,7 +20,14 @@ export const getProducts = asyncHandler(async (req, res) => {
 
   const query = { isActive: true };
 
-  if (search) query.$text = { $search: search };
+  if (search?.trim()) {
+    const term = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    query.$or = [
+      { name: { $regex: term, $options: 'i' } },
+      { description: { $regex: term, $options: 'i' } },
+      { brand: { $regex: term, $options: 'i' } },
+    ];
+  }
   if (category) query.category = category;
   if (featured === 'true') query.featured = true;
   if (minPrice || maxPrice) {

@@ -15,6 +15,7 @@ import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useAuth } from '../context/AuthContext';
 import { formatPrice, getImageUrl, calcDiscount, handleImageError } from '../utils/format';
+import ImageZoom from '../components/product/ImageZoom';
 import Button from '../components/common/Button';
 import Input from '../components/common/Input';
 import Badge from '../components/common/Badge';
@@ -104,16 +105,13 @@ export default function ProductDetails() {
         <FiChevronLeft /> Back to Products
       </Link>
 
-      <div className="grid gap-8 lg:grid-cols-2">
-        <div>
-          <div className="aspect-square overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-            <img
-              src={getImageUrl(images[selectedImage])}
-              alt={product.name}
-              onError={handleImageError}
-              className="h-full w-full object-cover"
-            />
-          </div>
+      <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="overflow-visible lg:pr-8">
+          <ImageZoom
+            key={selectedImage}
+            src={images[selectedImage]}
+            alt={product.name}
+          />
           {images.length > 1 && (
             <div className="mt-4 flex gap-2 overflow-x-auto">
               {images.map((img, idx) => (

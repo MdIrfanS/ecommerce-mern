@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { FiSearch, FiShoppingCart, FiHeart, FiUser, FiMenu, FiX, FiLogOut } from 'react-icons/fi';
 import { useAuth } from '../../context/AuthContext';
@@ -16,41 +16,68 @@ export default function Header() {
   const { wishlistCount } = useWishlist();
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const debouncedSearch = useDebounce(search, SEARCH_DELAY);
+  const userTypingRef = useRef(false);
 
-  // Sync header search with URL when on products page
-  useEffect(() => {
-    if (location.pathname === '/products') {
-      setSearch(searchParams.get('search') || '');
-    }
-  }, [location.pathname, searchParams.get('search')]);
+  const urlSearch = searchParams.get('search') || '';
+  const isOnProducts = location.pathname === '/products';
 
-  // Debounced search → navigate to products
+  // Clear header when leaving products; seed from URL when landing on products
   useEffect(() => {
-    const q = debouncedSearch.trim();
-    if (location.pathname === '/products') {
-      const current = searchParams.get('search') || '';
-      if (current === q) return;
-      const next = new URLSearchParams(searchParams);
-      if (q) next.set('search', q);
-      else next.delete('search');
-      next.delete('page');
-      navigate(`/products?${next.toString()}`, { replace: true });
-    } else if (q.length >= 2) {
-      navigate(`/products?search=${encodeURIComponent(q)}`);
+    if (isOnProducts) {
+      if (!userTypingRef.current && search !== urlSearch) {
+        setSearch(urlSearch);
+      }
+      return;
     }
-  }, [debouncedSearch]);
+    if (search !== '') {
+      setSearch('');
+    }
+    userTypingRef.current = false;
+  }, [isOnProducts, urlSearch]);
+
+  const applySearch = useCallback(
+    (query) => {
+      const q = query.trim();
+      const applied = (searchParams.get('search') || '').trim();
+      if (q === applied) return;
+
+      if (isOnProducts) {
+        setSearchParams(
+          (prev) => {
+            const next = new URLSearchParams(prev);
+            if (q) next.set('search', q);
+            else next.delete('search');
+            next.delete('page');
+            return next;
+          },
+          { replace: true }
+        );
+      } else if (q) {
+        navigate(`/products?search=${encodeURIComponent(q)}`);
+      }
+    },
+    [isOnProducts, navigate, searchParams, setSearchParams]
+  );
+
+  // Apply debounced query only after the user typed in the header
+  useEffect(() => {
+    if (!userTypingRef.current) return;
+    userTypingRef.current = false;
+    applySearch(debouncedSearch);
+  }, [debouncedSearch, applySearch]);
+
+  const handleSearchChange = (e) => {
+    userTypingRef.current = true;
+    setSearch(e.target.value);
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    const q = search.trim();
-    if (q) {
-      navigate(`/products?search=${encodeURIComponent(q)}`);
-    } else {
-      navigate('/products');
-    }
+    userTypingRef.current = false;
+    applySearch(search);
     setMenuOpen(false);
   };
 
@@ -74,7 +101,7 @@ export default function Header() {
                 type="search"
                 placeholder="Search products..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={handleSearchChange}
                 className="w-full rounded-full border border-gray-300 py-2 pl-10 pr-4 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
                 autoComplete="off"
               />
@@ -109,7 +136,7 @@ export default function Header() {
 
             {isAuthenticated ? (
               <div className="relative group">
-                <button className="flex items-center gap-2 rounded-lg p-2 hover:bg-gray-100">
+                <button type="button" className="flex items-center gap-2 rounded-lg p-2 hover:bg-gray-100">
                   <FiUser className="h-5 w-5" />
                   <span className="hidden text-sm font-medium lg:block">{user?.name?.split(' ')[0]}</span>
                 </button>
@@ -119,7 +146,7 @@ export default function Header() {
                   {isAdmin && (
                     <Link to="/admin" className="block px-4 py-2 text-sm hover:bg-gray-50">Admin Dashboard</Link>
                   )}
-                  <button onClick={logout} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-gray-50">
+                  <button type="button" onClick={logout} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-gray-50">
                     <FiLogOut /> Logout
                   </button>
                 </div>
@@ -130,7 +157,7 @@ export default function Header() {
               </Link>
             )}
 
-            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 md:hidden">
+            <button type="button" onClick={() => setMenuOpen(!menuOpen)} className="p-2 md:hidden">
               {menuOpen ? <FiX className="h-6 w-6" /> : <FiMenu className="h-6 w-6" />}
             </button>
           </div>
@@ -143,7 +170,7 @@ export default function Header() {
                 type="search"
                 placeholder="Search products..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={handleSearchChange}
                 className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm"
                 autoComplete="off"
               />

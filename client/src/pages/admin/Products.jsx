@@ -8,10 +8,14 @@ import {
   deleteProduct,
 } from '../../services/productService';
 import { getCategories } from '../../services/categoryService';
-import { formatPrice } from '../../utils/format';
+import { formatPrice, getImageUrl, handleImageError } from '../../utils/format';
 import Button from '../../components/common/Button';
 import Input from '../../components/common/Input';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
+
+const looksLikeDirectImage = (url) =>
+  /\.(jpe?g|png|gif|webp|avif|svg)(\?|$)/i.test(url) ||
+  /cdn\.dummyjson\.com|images\.unsplash\.com|covers\.openlibrary\.org|placehold\.co/i.test(url);
 
 const emptyForm = {
   name: '',
@@ -130,6 +134,11 @@ export default function AdminProducts() {
     }
   };
 
+  const imagePreviewUrls = form.images
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   if (loading) return <LoadingSpinner />;
 
   return (
@@ -240,10 +249,38 @@ export default function AdminProducts() {
                   name="images"
                   value={form.images}
                   onChange={handleChange}
-                  rows={2}
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm"
-                  placeholder="https://example.com/image.jpg"
+                  rows={3}
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-mono"
+                  placeholder={'https://cdn.dummyjson.com/product-images/smartphones/iphone-13-pro/1.webp\nhttps://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=600'}
                 />
+                <p className="mt-1.5 text-xs text-gray-500">
+                  Use a <strong>direct image link</strong> (ends in .jpg, .png, .webp). Product or Amazon page URLs will not display.
+                  Right‑click an image online → &quot;Copy image address&quot;, or use sites like Unsplash / DummyJSON CDN.
+                </p>
+                {imagePreviewUrls.length > 0 && (
+                  <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                    <p className="mb-2 text-xs font-medium text-gray-600">Preview</p>
+                    <div className="flex flex-wrap gap-3">
+                      {imagePreviewUrls.map((url, i) => (
+                        <div key={`${url}-${i}`} className="text-center">
+                          <div className="h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                            <img
+                              src={getImageUrl(url)}
+                              alt={`Preview ${i + 1}`}
+                              onError={handleImageError}
+                              className="h-full w-full object-cover"
+                            />
+                          </div>
+                          {!looksLikeDirectImage(url) && (
+                            <p className="mt-1 max-w-[5rem] text-[10px] leading-tight text-amber-700">
+                              May not load — use image file URL
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
               <label className="flex items-center gap-2">
                 <input

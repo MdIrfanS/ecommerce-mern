@@ -113,7 +113,7 @@ const seed = async () => {
 
     await Product.insertMany(productsToInsert);
 
-    console.log('✅ Database seeded with relevant product images!');
+    console.log('✅ Database seeded — 47 products, each with a unique image!');
     console.log(`   ${createdCategories.length} categories`);
     console.log(`   ${productsToInsert.length} products`);
     console.log('');
