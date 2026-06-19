@@ -9,7 +9,7 @@ export default function Footer() {
           <div>
             <h3 className="text-xl font-bold text-white">ShopVerse</h3>
             <p className="mt-3 text-sm text-gray-400">
-              Your one-stop destination for quality products at great prices. MCA Mini Project E-Commerce Platform.
+              Your trusted online store for electronics, fashion, home essentials, sports, kids products, and books — delivered with care.
             </p>
             <div className="mt-4 flex gap-3">
               <a href="#" className="rounded-full bg-gray-800 p-2 hover:bg-primary-600"><FiFacebook /></a>
@@ -46,7 +46,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 border-t border-gray-800 pt-8 text-center text-sm text-gray-500">
-          &copy; {new Date().getFullYear()} ShopVerse. All rights reserved. MCA Mini Project.
+          &copy; {new Date().getFullYear()} ShopVerse. All rights reserved.
         </div>
       </div>
     </footer>

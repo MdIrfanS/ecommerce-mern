@@ -18,7 +18,10 @@ export const categoryImages = {
   'home-living': dj('furniture/annibale-colombo-sofa'),
   sports: dj('sports-accessories/volleyball'),
   books: us('photo-1495446815901-a7297e633e8d', 400),
+  kids: us('photo-1503454537195-1dcabb73ffb9'),
 };
+
+export { bookCover };
 
 export const productPhotos = {
   // Electronics

@@ -4,6 +4,7 @@ import User from '../models/User.js';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { categoryImages, getProductImage, verifyImages } from './productImages.js';
+import { buildAdditionalProducts, verifyMergedCatalog, MIN_PER_CATEGORY } from './catalogBuilder.js';
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ const categories = [
   { name: 'Fashion', slug: 'fashion', image: categoryImages.fashion },
   { name: 'Home & Living', slug: 'home-living', image: categoryImages['home-living'] },
   { name: 'Sports', slug: 'sports', image: categoryImages.sports },
+  { name: 'Kids', slug: 'kids', image: categoryImages.kids },
   { name: 'Books', slug: 'books', image: categoryImages.books },
 ];
 
@@ -78,8 +80,14 @@ const products = [
 
 const seed = async () => {
   try {
-    await connectDB();
     await verifyImages();
+
+    console.log('📦 Keeping existing products, adding more (title = image match)...\n');
+    const additional = await buildAdditionalProducts(products, MIN_PER_CATEGORY);
+    const allProducts = [...products, ...additional];
+    verifyMergedCatalog(allProducts);
+
+    await connectDB();
 
     await User.deleteMany();
     await Category.deleteMany();
@@ -102,7 +110,7 @@ const seed = async () => {
     const createdCategories = await Category.insertMany(categories);
     const categoryMap = Object.fromEntries(createdCategories.map((c) => [c.slug, c._id]));
 
-    const productsToInsert = products.map((p) => {
+    const productsToInsert = allProducts.map((p) => {
       const { categorySlug, ...rest } = p;
       return {
         ...rest,
@@ -113,9 +121,15 @@ const seed = async () => {
 
     await Product.insertMany(productsToInsert);
 
-    console.log('✅ Database seeded — 47 products, each with a unique image!');
+    const perCat = allProducts.reduce((acc, p) => {
+      acc[p.categorySlug] = (acc[p.categorySlug] || 0) + 1;
+      return acc;
+    }, {});
+
+    console.log('✅ Database seeded!');
     console.log(`   ${createdCategories.length} categories`);
-    console.log(`   ${productsToInsert.length} products`);
+    console.log(`   ${productsToInsert.length} products (${products.length} original + ${additional.length} added)`);
+    Object.entries(perCat).forEach(([cat, n]) => console.log(`   • ${cat}: ${n}`));
     console.log('');
     console.log('Login credentials:');
     console.log('   Admin → admin@shopverse.com / admin123');

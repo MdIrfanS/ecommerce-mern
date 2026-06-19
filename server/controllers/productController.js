@@ -2,6 +2,7 @@ import asyncHandler from '../utils/asyncHandler.js';
 import ErrorResponse from '../utils/errorResponse.js';
 import Product from '../models/Product.js';
 import Review from '../models/Review.js';
+import { CATEGORY_DISPLAY_ORDER } from '../utils/categoryOrder.js';
 
 const slugify = (text) =>
   text.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
@@ -44,14 +45,58 @@ export const getProducts = asyncHandler(async (req, res) => {
     rating: { rating: -1 },
   };
 
+  const userSort = sortOptions[sort] || sortOptions.newest;
   const skip = (Number(page) - 1) * Number(limit);
   const total = await Product.countDocuments(query);
 
-  const products = await Product.find(query)
-    .populate('category', 'name slug')
-    .sort(sortOptions[sort] || sortOptions.newest)
-    .skip(skip)
-    .limit(Number(limit));
+  let products;
+
+  // All Categories — group by dropdown order: Electronics → Fashion → Home & Living → Sports → Kids → Books
+  if (!category) {
+    products = await Product.aggregate([
+      { $match: query },
+      {
+        $lookup: {
+          from: 'categories',
+          localField: 'category',
+          foreignField: '_id',
+          as: 'categoryPop',
+        },
+      },
+      { $unwind: '$categoryPop' },
+      {
+        $addFields: {
+          categoryOrder: {
+            $let: {
+              vars: {
+                idx: { $indexOfArray: [CATEGORY_DISPLAY_ORDER, '$categoryPop.slug'] },
+              },
+              in: { $cond: [{ $eq: ['$$idx', -1] }, 999, '$$idx'] },
+            },
+          },
+        },
+      },
+      { $sort: { categoryOrder: 1, ...userSort } },
+      { $skip: skip },
+      { $limit: Number(limit) },
+      {
+        $addFields: {
+          category: {
+            _id: '$categoryPop._id',
+            name: '$categoryPop.name',
+            slug: '$categoryPop.slug',
+          },
+        },
+      },
+      { $project: { categoryPop: 0, categoryOrder: 0 } },
+    ]);
+  } else {
+    products = await Product.find(query)
+      .populate('category', 'name slug')
+      .sort(userSort)
+      .skip(skip)
+      .limit(Number(limit));
+  }
 
   res.json({
     success: true,
